@@ -2,13 +2,15 @@
 set -e
 
 echo "======================================"
-echo " Smart Master Installer"
-echo " Termux / Ubuntu auto-detect"
+echo " SMART MASTER INSTALLER"
+echo " Termux | Ubuntu | GitHub Codespace"
 echo "======================================"
 
 # -------- ENV DETECTION --------
 if command -v pkg >/dev/null 2>&1; then
   ENV="TERMUX"
+elif [ "$CODESPACES" = "true" ]; then
+  ENV="CODESPACE"
 elif command -v apt >/dev/null 2>&1; then
   ENV="UBUNTU"
 else
@@ -16,12 +18,10 @@ else
   exit 1
 fi
 
-echo "[*] Detected environment: $ENV"
+echo "[*] Detected: $ENV"
 
 # -------- TERMUX MODE --------
 if [ "$ENV" = "TERMUX" ]; then
-  echo "[+] Running Termux setup..."
-
   pkg update -y
   pkg install -y proot-distro curl wget
 
@@ -31,20 +31,16 @@ if [ "$ENV" = "TERMUX" ]; then
   fi
 
   echo "[+] Entering Ubuntu proot..."
-  exec proot-distro login ubuntu -- bash /root/.master-install.sh
+  exec proot-distro login ubuntu -- bash -c \
+  "curl -fsSL https://raw.githubusercontent.com/dev-dhrubo-teamx/mastercoomand/main/install.sh | bash"
 fi
 
-# -------- UBUNTU MODE --------
-if [ "$ENV" = "UBUNTU" ]; then
+# -------- UBUNTU / CODESPACE MODE --------
+if [ "$ENV" = "UBUNTU" ] || [ "$ENV" = "CODESPACE" ]; then
+
   echo "[+] Running Ubuntu setup..."
 
-  # Avoid re-run loop
-  if [ ! -f /root/.master-install.sh ]; then
-    cp "$0" /root/.master-install.sh
-    chmod +x /root/.master-install.sh
-  fi
-
-  # Clean broken repos
+  # clean broken repos
   rm -f /etc/apt/sources.list.d/ajenti.list 2>/dev/null || true
   rm -f /etc/apt/sources.list.d/webmin.list 2>/dev/null || true
   sed -i '/ajenti/d;/webmin/d' /etc/apt/sources.list || true
@@ -54,7 +50,7 @@ if [ "$ENV" = "UBUNTU" ]; then
 
   apt install -y \
     curl wget gnupg2 ca-certificates \
-    sudo perl mariadb-client
+    sudo perl mariadb-client mariadb-server
 
   # Webmin repo
   curl -fsSL https://download.webmin.com/jcameron-key.asc \
@@ -65,7 +61,7 @@ https://download.webmin.com/download/repository sarge contrib" \
     > /etc/apt/sources.list.d/webmin.list
 
   apt update
-  apt install -y webmin mariadb-server
+  apt install -y webmin
 
   # MySQL root password setup
   mysql -u root <<MYSQL
@@ -89,7 +85,12 @@ MYSQL
   echo
   echo " 🔑 mysql:"
   echo "   mysql -u root -p"
+  echo
   echo " 🔑 mysqladmin:"
   echo "   mysqladmin -u root -p status"
+  echo
+  echo " ⚠️ Notes:"
+  echo "   - Codespace: port 10000 forward করতে হবে"
+  echo "   - systemd নেই (expected)"
   echo "======================================"
 fi
